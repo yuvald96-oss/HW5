@@ -1,0 +1,65 @@
+QWidget {
+    background-color: #f4f6f8;
+    font-family: "Segoe UI", Arial;
+    font-size: 14px;
+    color: #1f2933;
+}
+
+#title_label {
+    font-size: 22px;
+    font-weight: bold;
+    padding: 8px;
+    color: #243b53;
+}
+
+QGroupBox {
+    background-color: #ffffff;
+    border: 1px solid #cbd2d9;
+    border-radius: 8px;
+    margin-top: 14px;
+    padding: 10px;
+    font-weight: bold;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 12px;
+    padding: 0 6px;
+}
+
+#body_color_frame {
+    background-color: #e8590c;
+    border: 1px solid #9aa5b1;
+    border-radius: 8px;
+}
+
+QLabel {
+    background-color: transparent;
+}
+
+QDoubleSpinBox {
+    min-width: 130px;
+}
+
+QSlider::groove:horizontal {
+    height: 8px;
+    border-radius: 4px;
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                                stop:0 #ffe3e3, stop:1 #c92a2a);
+}
+QSlider::handle:horizontal {
+    background: #243b53;
+    width: 18px;
+    margin: -6px 0;
+    border-radius: 9px;
+}
+
+QPushButton {
+    background-color: #243b53;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-weight: bold;
+}
+QPushButton:hover { background-color: #334e68; }
+QPushButton:checked { background-color: #c92a2a; }
