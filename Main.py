@@ -6,6 +6,8 @@ from PySide6.QtWidgets import (
     QGroupBox, QFrame, QVBoxLayout, QHBoxLayout, QFormLayout,
 )
 
+from about_window import AboutWindow
+
 # Slider range for the temperatures (the body itself is only limited to 0 and up)
 MIN_TEMPERATURE = 0
 MAX_TEMPERATURE = 200
@@ -15,6 +17,7 @@ class HeatTransfer(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.about_window = AboutWindow()
         # add other window variables here
         # add other needed variables
         # initialize the timer
@@ -132,12 +135,15 @@ class HeatTransfer(QWidget):
         pass
 
     def open_about_window(self):
-        # TODO: the About window comes in the next step
-        pass
+        self.about_window.show()
 
     def open_graph_window(self):
         # TODO: the graph window comes in the next step
         pass
+
+    def closeEvent(self, event):
+        # close the other windows together with the main window
+        self.about_window.close()
 
     # other methods will come here
 
