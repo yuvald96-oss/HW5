@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import (
     QApplication, QWidget, QLabel, QPushButton, QSlider, QDoubleSpinBox,
     QGroupBox, QFrame, QVBoxLayout, QHBoxLayout, QFormLayout,
@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 
 from about_window import AboutWindow
 from graph_window import GraphWindow
+from Body import Body
 
 # Slider range for the temperatures (the body itself is only limited to 0 and up)
 MIN_TEMPERATURE = 0
@@ -20,9 +21,20 @@ class HeatTransfer(QWidget):
         super().__init__()
         self.about_window = AboutWindow()
         self.graph_window = GraphWindow(self)
-        # add other window variables here
-        # add other needed variables
-        # initialize the timer
+        self.heat_i = 1.23
+        self.dt = 0.1  
+        self.elapsed_time = 0.0
+        self.body1 = None
+        self.body2 = None
+
+        self.time_history = []
+        self.body1_temp_history = []
+        self.body2_temp_history = []
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(100)
+        self.timer.timeout.connect(self.timer_method)
+
         self.setupUI()
 
     def setupUI(self):
@@ -124,17 +136,86 @@ class HeatTransfer(QWidget):
                 mass_spinbox, heat_capacity_spinbox)
 
     def left_temperature_changed(self, value):
-        # TODO (stage 3): update the number and the color of the left body
-        pass
+       temp = float(self.left_temperature_slider.value())
+       self.left_temperature_display.setValue(temp)
+       self._update_body_color(self.left_color_frame, temp)
+
+       pass
 
     def right_temperature_changed(self, value):
-        # TODO (stage 3): update the number and the color of the right body
+        temp = float(self.right_temperature_slider.value())
+        self.right_temperature_display.setValue(temp)
+        self._update_body_color(self.right_color_frame, temp)
         pass
 
     def start_stop_button_method(self, is_pressed):
-        # TODO (stage 3): pressed - create the bodies and start the timer
-        #                 depressed - stop the timer
-        pass
+        if self.start_stop_button.isChecked():
+            # יצירת אובייקטים חדשים של Body עם הערכים הנוכחיים מהמסך
+            t1 = self.left_temperature_display.value()
+            t2 = self.right_temperature_display.value()
+            self.body1 = Body(
+                mass=self.left_mass_spinbox.value(),
+                heat_capacity=self.left_heat_capacity_spinbox.value(),
+                temperature=t1,
+            )
+            self.body2 = Body(
+                mass=self.right_mass_spinbox.value(),
+                heat_capacity=self.right_heat_capacity_spinbox.value(),
+                temperature=t2,
+            )
+            # Start a fresh recording from time 0
+            self.elapsed_time = 0.0
+            self.time_history.clear()
+            self.body1_temp_history.clear()
+            self.body2_temp_history.clear()
+            self._record_history()
+
+            self.start_stop_button.setText("Stop")
+            self._set_inputs_enabled(False)
+            self.timer.start()
+        else:
+            self.timer.stop()
+            self.start_stop_button.setText("Start")
+            self._set_inputs_enabled(True)
+
+    def timer_method(self):
+        sigma = self.heat_i
+        t1 = self.body1.temperature
+        t2 = self.body2.temperature
+
+    
+        i1 = sigma * (t2 - t1)
+        i2 = sigma * (t1 - t2)
+        dq1 = i1 * self.dt
+        dq2 = i2 * self.dt
+
+        new_t1 = self.body1.add_heat(dq1)
+        new_t2 = self.body2.add_heat(dq2)
+
+    
+
+    
+        self.left_temperature_slider.blockSignals(True)
+        self.right_temperature_slider.blockSignals(True)
+        self.left_temperature_slider.setValue(int(round(new_t1)))
+        self.right_temperature_slider.setValue(int(round(new_t2)))
+        self.left_temperature_slider.blockSignals(False)
+        self.right_temperature_slider.blockSignals(False)
+
+        self.left_temperature_display.setValue(new_t1)
+        self.right_temperature_display.setValue(new_t2)
+        self._update_body_color(self.left_color_frame, new_t1)
+        self._update_body_color(self.right_color_frame, new_t2)
+
+        # Record the data for the graph window
+        self.elapsed_time += self.dt
+        self._record_history()
+
+    def _record_history(self):
+        self.time_history.append(self.elapsed_time)
+        self.body1_temp_history.append(self.body1.temperature)
+        self.body2_temp_history.append(self.body2.temperature)
+
 
     def open_about_window(self):
         self.about_window.show()
@@ -147,7 +228,20 @@ class HeatTransfer(QWidget):
         self.about_window.close()
         self.graph_window.close()
 
-    # other methods will come here
+    def _set_inputs_enabled(self, enabled):
+        """Locks/unlocks the body inputs while the simulation is running."""
+        for widget in (self.left_temperature_slider, self.right_temperature_slider,
+                       self.left_mass_spinbox, self.right_mass_spinbox,
+                       self.left_heat_capacity_spinbox, self.right_heat_capacity_spinbox):
+            widget.setEnabled(enabled)
+
+    def _update_body_color(self, frame, temperature):
+        clamped_temp = max(0.0, min(200.0, float(temperature)))
+        red_value = int((clamped_temp / 200.0) * 255)
+        frame.setStyleSheet(
+        f"background-color: rgb({red_value}, 0, 0); "
+        "border: 2px solid #475569; border-radius: 4px;"
+    )
 
 
 if __name__ == "__main__":
