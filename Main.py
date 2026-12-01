@@ -22,8 +22,8 @@ class HeatTransfer(QWidget):
         super().__init__()
         self.about_window = AboutWindow()
         self.graph_window = GraphWindow(self)
-        self.heat_i = 1.23
-        self.dt = 0.1  
+        self.i_heat = 1.23
+        self.dt = 0.1
         self.elapsed_time = 0.0
         self.body1 = None
         self.body2 = None
@@ -137,17 +137,14 @@ class HeatTransfer(QWidget):
                 mass_spinbox, heat_capacity_spinbox)
 
     def left_temperature_changed(self, value):
-       temp = float(self.left_temperature_slider.value())
-       self.left_temperature_display.setValue(temp)
-       self._update_body_color(self.left_color_frame, temp)
-
-       pass
+        temp = float(self.left_temperature_slider.value())
+        self.left_temperature_display.setValue(temp)
+        self._update_body_color(self.left_color_frame, temp)
 
     def right_temperature_changed(self, value):
         temp = float(self.right_temperature_slider.value())
         self.right_temperature_display.setValue(temp)
         self._update_body_color(self.right_color_frame, temp)
-        pass
 
     def start_stop_button_method(self, is_pressed):
         if self.start_stop_button.isChecked():
@@ -180,7 +177,7 @@ class HeatTransfer(QWidget):
             self._set_inputs_enabled(True)
 
     def timer_method(self):
-        sigma = self.heat_i
+        sigma = self.i_heat
 
         # Each step shrinks the gap by a factor (1 - k), where
         # k = sigma * step * (1/C1 + 1/C2). If k > 1 the temperatures overshoot,
@@ -223,7 +220,6 @@ class HeatTransfer(QWidget):
         self.body1_temp_history.append(self.body1.temperature)
         self.body2_temp_history.append(self.body2.temperature)
 
-
     def open_about_window(self):
         self.about_window.show()
 
@@ -246,9 +242,9 @@ class HeatTransfer(QWidget):
         clamped_temp = max(0.0, min(200.0, float(temperature)))
         red_value = int((clamped_temp / 200.0) * 255)
         frame.setStyleSheet(
-        f"background-color: rgb({red_value}, 0, 0); "
-        "border: 2px solid #475569; border-radius: 4px;"
-    )
+            f"background-color: rgb({red_value}, 0, 0); "
+            "border: 2px solid #475569; border-radius: 4px;"
+        )
 
 
 if __name__ == "__main__":
