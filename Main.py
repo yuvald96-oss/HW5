@@ -25,6 +25,8 @@ class HeatTransfer(QWidget):
         self.i_heat = 1.23
         self.dt = 0.1
         self.elapsed_time = 0.0
+        # Stop the simulation once the bodies are this close (in °C)
+        self.equilibrium_threshold = 0.1
         self.body1 = None
         self.body2 = None
 
@@ -214,6 +216,12 @@ class HeatTransfer(QWidget):
         # Record the data for the graph window
         self.elapsed_time += self.dt
         self._record_history()
+
+        # Thermal equilibrium: the gap only approaches 0, so compare with a
+        # threshold instead of ==. Releasing the button runs
+        # start_stop_button_method, which stops the timer and re-enables inputs.
+        if abs(new_t1 - new_t2) < self.equilibrium_threshold:
+            self.start_stop_button.setChecked(False)
 
     def _record_history(self):
         self.time_history.append(self.elapsed_time)
