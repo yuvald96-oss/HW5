@@ -29,6 +29,8 @@ class HeatTransfer(QWidget):
         self.equilibrium_threshold = 0.1
         self.body1 = None
         self.body2 = None
+        self.heater1_power = 0.0
+        self.heater2_power = 0.0
 
         self.time_history = []
         self.body1_temp_history = []
@@ -57,10 +59,10 @@ class HeatTransfer(QWidget):
         right_panel = self.create_body_panel("Body 2 (right)", 30, 5.0, 900.0)
         (self.left_body_group, self.left_color_frame, self.left_temperature_slider,
          self.left_temperature_display, self.left_mass_spinbox,
-         self.left_heat_capacity_spinbox) = left_panel
+         self.left_heat_capacity_spinbox, self.left_heater_power_spinbox) = left_panel
         (self.right_body_group, self.right_color_frame, self.right_temperature_slider,
          self.right_temperature_display, self.right_mass_spinbox,
-         self.right_heat_capacity_spinbox) = right_panel
+         self.right_heat_capacity_spinbox, self.right_heater_power_spinbox) = right_panel
         bodies_layout.addWidget(self.left_body_group)
         bodies_layout.addWidget(self.right_body_group)
         main_layout.addLayout(bodies_layout)
@@ -130,13 +132,22 @@ class HeatTransfer(QWidget):
         heat_capacity_spinbox.setSuffix(" J/(kg·°C)")
         heat_capacity_spinbox.setValue(start_heat_capacity)
 
+        # Heater: extra heat added to this body every second (bonus)
+        heater_power_spinbox = QDoubleSpinBox()
+        heater_power_spinbox.setRange(0.0, 1000.0)
+        heater_power_spinbox.setDecimals(1)
+        heater_power_spinbox.setSingleStep(10.0)
+        heater_power_spinbox.setSuffix(" W")
+        heater_power_spinbox.setValue(0.0)
+
         properties_form = QFormLayout()
         properties_form.addRow("Mass:", mass_spinbox)
         properties_form.addRow("Heat capacity:", heat_capacity_spinbox)
+        properties_form.addRow("Heater power:", heater_power_spinbox)
         layout.addLayout(properties_form)
 
         return (group, color_frame, temperature_slider, temperature_display,
-                mass_spinbox, heat_capacity_spinbox)
+                mass_spinbox, heat_capacity_spinbox, heater_power_spinbox)
 
     def left_temperature_changed(self, value):
         temp = float(self.left_temperature_slider.value())
@@ -163,6 +174,9 @@ class HeatTransfer(QWidget):
                 heat_capacity=self.right_heat_capacity_spinbox.value(),
                 temperature=t2,
             )
+            # Heater power of each body in watts (J added per second)
+            self.heater1_power = self.left_heater_power_spinbox.value()
+            self.heater2_power = self.right_heater_power_spinbox.value()
             # Start a fresh recording from time 0
             self.elapsed_time = 0.0
             self.time_history.clear()
@@ -195,8 +209,9 @@ class HeatTransfer(QWidget):
             t2 = self.body2.temperature
             i1 = sigma * (t2 - t1)
             i2 = sigma * (t1 - t2)
-            self.body1.add_heat(i1 * step)
-            self.body2.add_heat(i2 * step)
+            # Heat from the other body plus heat from the heater (P * step)
+            self.body1.add_heat(i1 * step + self.heater1_power * step)
+            self.body2.add_heat(i2 * step + self.heater2_power * step)
 
         new_t1 = self.body1.temperature
         new_t2 = self.body2.temperature
@@ -217,10 +232,18 @@ class HeatTransfer(QWidget):
         self.elapsed_time += self.dt
         self._record_history()
 
-        # Thermal equilibrium: the gap only approaches 0, so compare with a
-        # threshold instead of ==. Releasing the button runs
-        # start_stop_button_method, which stops the timer and re-enables inputs.
-        if abs(new_t1 - new_t2) < self.equilibrium_threshold:
+        # Automatic stop. Releasing the button runs start_stop_button_method,
+        # which stops the timer and re-enables the inputs.
+        # 1) A heater keeps adding energy, so a body can pass the maximum the
+        #    slider, display and color can show - stop when it gets there.
+        reached_max = max(new_t1, new_t2) >= MAX_TEMPERATURE
+        # 2) Thermal equilibrium only exists without heaters (with a heater the
+        #    temperatures keep rising and the gap does not go to 0). The gap
+        #    only approaches 0, so compare with a threshold instead of ==.
+        heaters_off = self.heater1_power == 0 and self.heater2_power == 0
+        reached_equilibrium = (heaters_off and
+                               abs(new_t1 - new_t2) < self.equilibrium_threshold)
+        if reached_max or reached_equilibrium:
             self.start_stop_button.setChecked(False)
 
     def _record_history(self):
@@ -243,7 +266,8 @@ class HeatTransfer(QWidget):
         """Locks/unlocks the body inputs while the simulation is running."""
         for widget in (self.left_temperature_slider, self.right_temperature_slider,
                        self.left_mass_spinbox, self.right_mass_spinbox,
-                       self.left_heat_capacity_spinbox, self.right_heat_capacity_spinbox):
+                       self.left_heat_capacity_spinbox, self.right_heat_capacity_spinbox,
+                       self.left_heater_power_spinbox, self.right_heater_power_spinbox):
             widget.setEnabled(enabled)
 
     def _update_body_color(self, frame, temperature):
