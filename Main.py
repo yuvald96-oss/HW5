@@ -1,3 +1,4 @@
+import math
 from pathlib import Path
 
 from PySide6.QtCore import QTimer, Qt
@@ -180,21 +181,27 @@ class HeatTransfer(QWidget):
 
     def timer_method(self):
         sigma = self.heat_i
-        t1 = self.body1.temperature
-        t2 = self.body2.temperature
 
-    
-        i1 = sigma * (t2 - t1)
-        i2 = sigma * (t1 - t2)
-        dq1 = i1 * self.dt
-        dq2 = i2 * self.dt
+        # Each step shrinks the gap by a factor (1 - k), where
+        # k = sigma * step * (1/C1 + 1/C2). If k > 1 the temperatures overshoot,
+        # if k > 2 they blow up, so split dt into small sub-steps with k <= 0.5.
+        c1 = self.body1.mass * self.body1.heat_capacity
+        c2 = self.body2.mass * self.body2.heat_capacity
+        k = sigma * self.dt * (1 / c1 + 1 / c2)
+        sub_steps = max(1, math.ceil(k / 0.5))
+        step = self.dt / sub_steps
 
-        new_t1 = self.body1.add_heat(dq1)
-        new_t2 = self.body2.add_heat(dq2)
+        for _ in range(sub_steps):
+            t1 = self.body1.temperature
+            t2 = self.body2.temperature
+            i1 = sigma * (t2 - t1)
+            i2 = sigma * (t1 - t2)
+            self.body1.add_heat(i1 * step)
+            self.body2.add_heat(i2 * step)
 
-    
+        new_t1 = self.body1.temperature
+        new_t2 = self.body2.temperature
 
-    
         self.left_temperature_slider.blockSignals(True)
         self.right_temperature_slider.blockSignals(True)
         self.left_temperature_slider.setValue(int(round(new_t1)))
